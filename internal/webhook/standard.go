@@ -15,7 +15,7 @@ import (
 // signature is keyed with the webhook's own secret.
 func standardDelivery(message, key []byte, now time.Time) (body []byte, headers map[string]string, err error) {
 	var payload map[string]json.RawMessage
-	if err := json.Unmarshal(message, &payload); err != nil {
+	if err = json.Unmarshal(message, &payload); err != nil {
 		return nil, nil, err
 	}
 
