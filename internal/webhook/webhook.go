@@ -24,6 +24,10 @@ type Listener struct {
 	client     *resty.Client
 	forwardURL string
 	txLogger   *slog.Logger
+
+	// StandardKey, if set, makes the listener forward events as Standard
+	// Webhooks signed with it. Left nil, events go out in the legacy format.
+	StandardKey []byte
 }
 
 func NewListener(cfg *config.Config, client *resty.Client, forwardURL, token string, txLogger *slog.Logger) *Listener {

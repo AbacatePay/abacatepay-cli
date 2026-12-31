@@ -77,6 +77,12 @@ abacatepay listen --forward-to http://localhost:3000/webhooks/abacatepay
 
 A CLI só recebe eventos de contas/cobranças em `devMode` — produção nunca chega no relay. A CLI assina os eventos encaminhados com o header `X-Webhook-Signature`, usando a mesma chave pública HMAC documentada em [Segurança de Webhooks](https://docs.abacatepay.com/pages/webhooks/security#2-assinatura-hmac). Essa chave é fixa — a verificação que você já implementou seguindo a documentação funciona sem alteração.
 
+Webhooks criados a partir de 01/03/2027 chegam no formato [Standard Webhooks](https://www.standardwebhooks.com). Para testar esse formato, passe o secret do seu webhook em `--secret`:
+
+```bash
+abacatepay listen --forward-to http://localhost:3000/webhooks/abacatepay --secret "$ABACATEPAY_WEBHOOK_SECRET"
+```
+
 ## Pagamentos em dev mode
 
 Simule o pagamento de uma cobrança transparente criada com uma chave de dev mode:

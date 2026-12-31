@@ -8,6 +8,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/AbacatePay/abacatepay-cli/internal/crypto"
 	"github.com/AbacatePay/abacatepay-cli/internal/logger"
 	"github.com/AbacatePay/abacatepay-cli/internal/tui"
 	"github.com/AbacatePay/abacatepay-cli/internal/utils"
@@ -26,10 +27,14 @@ var listenCmd = &cobra.Command{
 	},
 }
 
-var forwardURL string
+var (
+	forwardURL    string
+	webhookSecret string
+)
 
 func init() {
 	listenCmd.Flags().StringVar(&forwardURL, "forward-to", "", "Where incoming events should be sent")
+	listenCmd.Flags().StringVar(&webhookSecret, "secret", "", "Webhook secret: forwards events as Standard Webhooks signed with it")
 
 	rootCmd.AddCommand(listenCmd)
 }
@@ -45,13 +50,20 @@ func listen(cmd *cobra.Command) error {
 		return err
 	}
 
+	var standardKey []byte
+	if webhookSecret != "" {
+		if standardKey, err = crypto.StandardWebhookKey(webhookSecret); err != nil {
+			return err
+		}
+	}
+
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
 	// The live dashboard needs a real terminal to render into — piped,
 	// scripted or CI use keeps the plain sequential-line behavior.
 	if tui.IsInteractive() {
-		return listenInteractive(ctx, cancel, deps, url)
+		return listenInteractive(ctx, cancel, deps, url, standardKey)
 	}
 
 	params := &utils.StartListenerParams{
@@ -62,18 +74,21 @@ func listen(cmd *cobra.Command) error {
 		Store:      deps.Store,
 		Token:      deps.Token,
 		Version:    cmd.Root().Version,
+
+		StandardKey: standardKey,
 	}
 
 	return utils.StartListener(params)
 }
 
-func listenInteractive(ctx context.Context, cancel context.CancelFunc, deps *utils.Dependencies, forwardURL string) error {
+func listenInteractive(ctx context.Context, cancel context.CancelFunc, deps *utils.Dependencies, forwardURL string, standardKey []byte) error {
 	txLogger, err := utils.SetupTransactionLogger()
 	if err != nil {
 		return fmt.Errorf("failed to initialize transaction logger: %w", err)
 	}
 
 	listener := webhook.NewListener(deps.Config, deps.Client, forwardURL, deps.Token, txLogger)
+	listener.StandardKey = standardKey
 
 	// Background slog output (connection retries, heartbeat warnings, ...)
 	// would otherwise corrupt the alt-screen dashboard; it still reaches
