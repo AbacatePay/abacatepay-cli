@@ -4,6 +4,8 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
+	"errors"
+	"strings"
 )
 
 // PublicWebhookKey is AbacatePay's public webhook-signing key, documented at
@@ -20,4 +22,31 @@ func SignWebhookPayload(body []byte) string {
 	h := hmac.New(sha256.New, []byte(PublicWebhookKey))
 	h.Write(body)
 	return base64.StdEncoding.EncodeToString(h.Sum(nil))
+}
+
+const whsecPrefix = "whsec_"
+
+// StandardWebhookKey returns the HMAC key of a Standard Webhooks secret: after
+// whsec_ it is base64, otherwise the secret's own bytes are the key.
+func StandardWebhookKey(secret string) ([]byte, error) {
+	encoded, ok := strings.CutPrefix(secret, whsecPrefix)
+	if !ok {
+		return []byte(secret), nil
+	}
+
+	key, err := base64.RawStdEncoding.DecodeString(strings.TrimRight(encoded, "="))
+	if err != nil || len(key) == 0 {
+		return nil, errors.New("invalid webhook secret: what follows whsec_ must be base64")
+	}
+
+	return key, nil
+}
+
+// SignStandardWebhook computes the webhook-signature header of a Standard
+// Webhooks delivery (https://www.standardwebhooks.com).
+func SignStandardWebhook(key []byte, id, timestamp string, body []byte) string {
+	h := hmac.New(sha256.New, key)
+	h.Write([]byte(id + "." + timestamp + "."))
+	h.Write(body)
+	return "v1," + base64.StdEncoding.EncodeToString(h.Sum(nil))
 }

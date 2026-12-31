@@ -96,13 +96,23 @@ func (l *Listener) displayWebhook(meta webhookMetadata, rawBody []byte) {
 func (l *Listener) forward(ctx context.Context, message []byte, event string) error {
 	startTime := time.Now()
 
-	signature := crypto.SignWebhookPayload(message)
+	body := message
+	headers := map[string]string{}
+
+	if l.StandardKey != nil {
+		var err error
+		if body, headers, err = standardDelivery(message, l.StandardKey, startTime); err != nil {
+			return fmt.Errorf("failed to build webhook: %w", err)
+		}
+	} else {
+		headers["X-Webhook-Signature"] = crypto.SignWebhookPayload(message)
+	}
 
 	resp, err := l.client.R().
 		SetContext(ctx).
 		SetHeader("Content-Type", "application/json").
-		SetHeader("X-Webhook-Signature", signature).
-		SetBody(message).
+		SetHeaders(headers).
+		SetBody(body).
 		Post(l.forwardURL)
 
 	duration := time.Since(startTime)

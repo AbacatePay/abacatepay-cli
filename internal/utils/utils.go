@@ -23,6 +23,9 @@ type StartListenerParams struct {
 	Token      string
 	ForwardURL string
 	Version    string
+
+	// StandardKey signs forwarded events as Standard Webhooks; nil keeps the legacy format.
+	StandardKey []byte
 }
 
 type Dependencies struct {
